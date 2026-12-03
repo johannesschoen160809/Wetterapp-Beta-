@@ -519,6 +519,8 @@ const PICTO={
  wind:`<g fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round"><path d="M24 45h17a3.6 3.6 0 1 0-3.6-3.6"/><path d="M22 52h21"/><path d="M26 59h14a3.6 3.6 0 1 1-3.6 3.6"/></g><g transform="translate(60 77) scale(1.22) translate(-60 -77)"><path d="M58 75c1-5 .5-9-2.6-13 3 1 5 3.2 6.2 6 .8-4.6 3-7.6 6.8-9.6-4.6-.4-8-1.6-10.2-4.2-3.6 1.6-7.6 0-8.6-3.4-1-3.6 1.6-6.4 4.4-6.8-.4-3.8 3.4-6.6 7-5.4 2.2-3 7.4-2.6 9 .8 3.6-.4 6.4 2.8 5.6 6.4 3 1.6 3.4 6 .6 8-.4 3.6-4.4 5.2-7.4 3.6-1.6 2.6-3.8 4.4-6.2 5.6-1.6 3.2-2 6.6-1.4 10z"/><path d="M47 77.2c8-2.4 17-2.4 26 0z"/></g>`,
  snow:`<g stroke="#000" stroke-width="3" stroke-linecap="round" fill="none" transform="translate(50 56)">${[0,60,120].map(a=>`<g transform="rotate(${a})"><path d="M0-20V20"/><path d="M-5.5-15.5L0-11 5.5-15.5M-5.5 15.5L0 11 5.5 15.5"/></g>`).join('')}</g>`,
  storm:`<path d="M31 49h36a9 9 0 0 0 .6-18A12.5 12.5 0 0 0 44 26.5 10 10 0 0 0 31 49z"/><path d="M51.5 46L43 61.5h7.4L44.6 78 59.4 57.5h-7.6l5.2-11.5z" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>${[[35,56],[38,65],[63,56],[60,65]].map(([x,y])=>`<path d="M${x} ${y}c1.4 2.1 2.6 3.6 2.6 4.9a2.6 2.6 0 0 1-5.2 0c0-1.3 1.2-2.8 2.6-4.9z"/>`).join('')}`,
+cold:`<g transform="translate(0 -3)"><g fill="none" stroke="#000" stroke-width="2.6"><path d="M31.8 34a4.2 4.2 0 0 1 8.4 0V62.5a8.4 8.4 0 1 1-8.4 0z" stroke-linejoin="round"/></g><circle cx="36" cy="69.6" r="5"/><rect x="34.4" y="52" width="3.2" height="16" rx="1.4"/><g stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M40.2 38h2.6M40.2 44h2.6M40.2 50h2.6"/></g><g stroke="#000" stroke-width="2.8" stroke-linecap="round" fill="none" transform="translate(61 56)">${[0,60,120].map(a=>`<g transform="rotate(${a})"><path d="M0-12.5V12.5"/><path d="M-3.8-9.2L0-6.2 3.8-9.2M-3.8 9.2L0 6.2 3.8 9.2"/></g>`).join('')}</g></g>`,
+ heat:`<g transform="translate(0 -2)"><circle cx="44" cy="37" r="6"/><g stroke="#000" stroke-width="2.4" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>`<path d="M44 28.2V24.6" transform="rotate(${a} 44 37)"/>`).join('')}</g><g fill="none" stroke="#000" stroke-width="2.6" stroke-linecap="round">${[36,44,52].map(x=>`<path d="M${x} 55c-3.4 2.6 3.4 5.4 0 8s3.4 5.4 0 8"/>`).join('')}</g><g fill="none" stroke="#000" stroke-width="2.6"><path d="M61.8 37a4.2 4.2 0 0 1 8.4 0V62.5a8.4 8.4 0 1 1-8.4 0z" stroke-linejoin="round"/></g><circle cx="66" cy="69.6" r="5"/><rect x="64.4" y="38" width="3.2" height="30" rx="1.4"/><g stroke="#000" stroke-width="2" stroke-linecap="round"><path d="M70.2 41h2.6M70.2 47h2.6M70.2 53h2.6"/></g></g>`,
  fog:`<g stroke="#000" stroke-width="2.6" stroke-linecap="round"><path d="M42 36h16M36 42h28M28 54h8M64 54h8M26 62h10M64 62h10M33 70h34"/></g><path d="M38.5 66V55.5l3.4-8.6c.5-1.2 1.6-1.9 2.9-1.9h10.4c1.3 0 2.4.7 2.9 1.9l3.4 8.6V66a1.5 1.5 0 0 1-1.5 1.5h-2.6V64H42.6v3.5H40A1.5 1.5 0 0 1 38.5 66z"/><path d="M42.4 54.6l2.4-6.4h10.4l2.4 6.4z" fill="#fff"/><rect x="40.6" y="57.6" width="4" height="2.6" rx="1" fill="#fff"/><rect x="55.4" y="57.6" width="4" height="2.6" rx="1" fill="#fff"/>`
 };
 function warnSign(type,lvl,cls='ws'){
@@ -527,7 +529,7 @@ function warnSign(type,lvl,cls='ws'){
 }
 
 /* ---------- Unwetterwarnungen aus Modelldaten (angelehnt an DWD-Kriterien) ---------- */
-const WT={rain:'rain',snow:'snow',ice:'snow',frost:'snow',wind:'wind',storm:'storm',fog:'fog'};
+const WT={rain:'rain',snow:'snow',ice:'snow',frost:'cold',heat:'heat',wind:'wind',storm:'storm',fog:'fog'};
 function warnLevels(){
   const H=data.hours,n=H.length;
   const sn=H.map(h=>h.snowfall||0),pr=H.map(h=>h.precipitation||0);
@@ -546,7 +548,9 @@ function warnLevels(){
     if(RA.lv[i])L.rain={l:RA.lv[i],v:RA.pk[i],dauer:!(RA.pk[i].r1>=10||RA.pk[i].r6>=20)};
     if(SA.lv[i])L.snow={l:SA.lv[i],v:SA.pk[i]};
     if([56,57,66,67].includes(c)&&pr[i]>=.1){const f3=H.slice(Math.max(0,i-2),i+1).filter(x=>[56,57,66,67].includes(x.weather_code)&&(x.precipitation||0)>=.1).length;L.ice={l:(f3>=3||pr[i]>=.5)?3:1}}
-    if(t!=null&&t<=-10)L.frost={l:t<=-20?3:2,v:{t}};
+    if(t!=null&&t<=-5)L.frost={l:t<=-25?4:t<=-20?3:t<=-10?2:1,v:{t}};
+    const at=h.apparent_temperature;
+    if(t!=null&&(t>=30||at>=30))L.heat={l:t>=40?4:at>=38?3:at>=32?2:1,v:{t,at:at??t}};
     let lw=g>=120?4:g>=90?3:g>=65?2:g>=50?1:0;if(lw)L.wind={l:lw,v:{g}};
     if(c>=95){let l=1;if(g>=65||r1>=15||c===96)l=2;if(g>=90||r1>=25||c===99)l=3;if(g>=120||r1>=40)l=4;L.storm={l,v:{g,r1,hail:c>=96}}}
     if(vis!=null&&vis<150)L.fog={l:vis<50?2:1,v:{vis}};
@@ -561,6 +565,7 @@ function warnEvents(){
       const w=LV[i][type];
       if(w){if(!cur)cur={type,l:0,a:i,b:i,pk:{}};cur.b=i;gap=0;cur.l=Math.max(cur.l,w.l);if(w.dauer===false)cur.stark=true;if(w.v)for(const k in w.v)cur.pk[k]=typeof w.v[k]==='number'?Math.max(cur.pk[k]??-1e9,w.v[k]):(cur.pk[k]||w.v[k]);
         if(type==='frost')cur.pk.tmin=Math.min(cur.pk.tmin??99,w.v.t)}
+
       else if(cur&&++gap>2){ev.push(cur);cur=null}
     }
     if(cur)ev.push(cur);
@@ -579,7 +584,8 @@ function warnTitle(e){
     case'rain':return e.stark?['Starkregen','Starkregen','Heftiger Starkregen','Extrem heftiger Starkregen'][L-1]:['Regen','Dauerregen','Ergiebiger Dauerregen','Extrem ergiebiger Dauerregen'][L-1];
     case'snow':return['Leichter Schneefall','Schneefall','Starker Schneefall','Extrem starker Schneefall'][L-1];
     case'ice':return L>=3?'Glatteis':'Glätte';
-    case'frost':return L>=3?'Extrem strenger Frost':'Strenger Frost';
+    case'frost':return['Frost','Strenger Frost','Extrem strenger Frost','Extreme Kälte'][L-1];
+    case'heat':return['Wärmebelastung','Starke Wärmebelastung','Extreme Wärmebelastung','Extreme Hitze'][L-1];
     case'wind':return['Windböen','Sturmböen',p.g>=105?'Orkanartige Böen':'Schwere Sturmböen','Orkanböen'][L-1];
     case'storm':return['Gewitter','Starkes Gewitter','Schweres Gewitter','Extremes Gewitter'][L-1]+(p.hail&&L>=2?' mit Hagel':'');
     case'fog':return L>=2?'Dichter Nebel':'Nebel';
@@ -591,6 +597,7 @@ function warnDesc(e){
   if(e.type==='snow'){v.push(`bis ${cm(p.s6)} cm in 6 h`);if(p.s24>p.s6+1)v.push(`${cm(p.s24)} cm in 24 h`);v.push(`insgesamt etwa ${cm(e.total)} cm Neuschnee`)}
   if(e.type==='ice')v.push(e.l>=3?'gefrierender Regen, Straßen und Gehwege werden spiegelglatt':'leichter gefrierender Regen oder Sprühregen, stellenweise glatt');
   if(e.type==='frost')v.push(`Tiefstwerte bis ${r0(p.tmin)}°`);
+  if(e.type==='heat')v.push(`bis ${r0(p.t)}°, gefühlt bis ${r0(p.at)}°`);
   if(e.type==='wind')v.push(`Böen bis ${r0(p.g)} km/h`);
   if(e.type==='storm'){if(p.g>=50)v.push(`Böen bis ${r0(p.g)} km/h`);if(p.r1>=5)v.push(`Starkregen bis ${r0(p.r1)} mm/h`);if(p.hail)v.push('Hagel möglich')}
   if(e.type==='fog')v.push(`Sichtweite unter ${p.vis<50?50:150} m`);
