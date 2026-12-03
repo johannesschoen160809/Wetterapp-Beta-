@@ -83,6 +83,27 @@ input,select,button{font:inherit;color:inherit}
 #msg{text-align:center;padding:40px 10px;color:var(--mut)}
 .spin{width:36px;height:36px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;margin:0 auto 10px;animation:r 1s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
+.txt p{margin:0 0 10px;font-size:15.5px;line-height:1.55}.txt p:last-child{margin:0}.txt b{font-weight:600}
+#rmap{height:min(62vh,380px);border-radius:14px;overflow:hidden;background:#1d2633;position:relative;z-index:1}
+.rbar{display:flex;align-items:center;gap:10px;margin-top:10px}
+.rbar .btn{flex:none;width:44px;padding:0}
+#rslider{flex:1;accent-color:#fff;height:44px}
+#rtime{flex:none;font-size:14px;font-variant-numeric:tabular-nums;min-width:5.2em;text-align:right}
+.rprov{display:flex;gap:6px;margin-left:auto}
+.rprov button{height:30px;border-radius:15px;border:1px solid var(--line);background:rgba(0,0,0,.12);padding:0 10px;font-size:12px;cursor:pointer}
+.rprov button[aria-pressed=true]{background:#fff;color:#123;font-weight:600}
+.rleg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
+.rleg i{flex:1;min-width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,#9be7ff,#3fa0ff,#2a5fd8,#ffe14d,#ff8a00,#ff2d2d,#c400c4)}
+#rinfo{font-size:12px;color:var(--mut);margin-top:6px}
+.leaflet-container{font:12px Outfit,system-ui,sans-serif}
+.snow4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
+.snow4 div{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 4px}
+.snow4 b{display:block;font-size:24px;font-weight:600}.snow4 small{color:var(--mut);font-size:12px}
+.sbars{display:flex;align-items:flex-end;gap:4px;height:90px;margin-top:12px}
+.sbars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;color:var(--mut)}
+.sbars i{display:block;width:100%;max-width:22px;background:linear-gradient(#fff,#cfe6ff);border-radius:4px 4px 1px 1px;margin:2px 0}
+.smod{font-size:13px;color:var(--mut);margin-top:10px}
+@media(max-width:420px){.snow4 b{font-size:20px}}
 /* animierte Symbole */
 .a-rot{transform-origin:32px 32px;animation:r 18s linear infinite}
 .a-drop{animation:drop 1.1s linear infinite}
@@ -114,6 +135,13 @@ input,select,button{font:inherit;color:inherit}
     <button data-m="ecmwf" aria-pressed="false">ECMWF IFS</button>
     <button data-m="gfs" aria-pressed="false">GFS (NOAA)</button>
   </div>
+  <section class="card" id="rcard" hidden>
+    <h2>📡 Regenradar <span class="rprov" id="rprov"><button data-p="dwd" aria-pressed="false">DWD</button><button data-p="rv" aria-pressed="false">RainViewer</button></span></h2>
+    <div id="rmap"></div>
+    <div class="rbar"><button class="btn" id="rplay" aria-label="Abspielen">▶</button><input type="range" id="rslider" min="0" max="0" value="0" aria-label="Radarzeit"><span id="rtime">–</span></div>
+    <div class="rleg"><span>leicht</span><i></i><span>stark</span></div>
+    <div id="rinfo"></div>
+  </section>
   <div id="app"><div id="msg"><div class="spin"></div>Lade Wetterdaten …</div></div>
   <p class="foot">Daten: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Modelle DWD ICON, ECMWF IFS 0,25°, NOAA GFS</p>
 </main>
@@ -124,10 +152,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const MODELS={icon:'icon_seamless',ecmwf:'ecmwf_ifs025',gfs:'gfs_seamless'};
 const ORDER={mix:['icon','ecmwf','gfs'],icon:['icon','ecmwf','gfs'],ecmwf:['ecmwf','gfs','icon'],gfs:['gfs','ecmwf','icon']};
 const LBL={icon:'ICON',ecmwf:'ECMWF',gfs:'GFS'};
-const HV=['temperature_2m','apparent_temperature','precipitation','precipitation_probability','weather_code','wind_speed_10m','wind_gusts_10m','wind_direction_10m','relative_humidity_2m','cloud_cover','pressure_msl','is_day','visibility','dew_point_2m'];
-const DV=['weather_code','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','precipitation_hours','wind_speed_10m_max','wind_gusts_10m_max','wind_direction_10m_dominant','sunrise','sunset','uv_index_max','sunshine_duration'];
+const HV=['temperature_2m','apparent_temperature','precipitation','precipitation_probability','weather_code','wind_speed_10m','wind_gusts_10m','wind_direction_10m','relative_humidity_2m','cloud_cover','pressure_msl','is_day','visibility','dew_point_2m','snowfall','snow_depth'];
+const DV=['weather_code','temperature_2m_max','temperature_2m_min','precipitation_sum','precipitation_probability_max','precipitation_hours','wind_speed_10m_max','wind_gusts_10m_max','wind_direction_10m_dominant','sunrise','sunset','uv_index_max','sunshine_duration','snowfall_sum'];
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-let place=store.get('wx_place',{name:'Berlin',admin:'Berlin',country:'Deutschland',lat:52.52,lon:13.41});
+let place=store.get('wx_place',{name:'Berlin',admin:'Berlin',country:'Deutschland',cc:'DE',lat:52.52,lon:13.41});
 let model=store.get('wx_model','mix');
 let raw=null, data=null;
 
@@ -171,7 +199,7 @@ async function load(){
   const u=new URL('https://api.open-meteo.com/v1/forecast');
   u.search=new URLSearchParams({latitude:place.lat,longitude:place.lon,hourly:HV.join(','),daily:DV.join(','),models:Object.values(MODELS).join(','),timezone:'auto',forecast_days:16,wind_speed_unit:'kmh'});
   try{
-    const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);
+    const r=await fetch(u.toString());if(!r.ok)throw new Error('HTTP '+r.status);
     raw=await r.json();build();render();
   }catch(e){
     $('#app').innerHTML=`<div id="msg">Wetterdaten konnten nicht geladen werden (${esc(e.message)}).<br><br><button class="btn" id="retry" style="margin:auto">Nochmal versuchen</button></div>`;
@@ -238,6 +266,8 @@ const pd=s=>{const[y,m,d]=s.slice(0,10).split('-').map(Number);return new Date(y
 const r0=x=>x==null?'–':Math.round(x);
 const dirTxt=d=>d==null?'':['N','NO','O','SO','S','SW','W','NW'][Math.round(d/45)%8];
 const hm=s=>s?s.slice(11,16):'–';
+const cm=x=>x>=10?Math.round(x):(Math.round(x*10)/10).toLocaleString('de-DE');
+const WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
 const tcol=t=>{const s=[[-15,'#9b7bff'],[-5,'#6fa8ff'],[0,'#7fd0ff'],[8,'#8ee6c4'],[15,'#d7ef6b'],[22,'#ffc94a'],[28,'#ff8a3d'],[35,'#ff4b4b']];for(let i=1;i<s.length;i++)if(t<=s[i][0])return s[i-1][1];return s[s.length-1][1]};
 function summary(){
   const h=data.hours.slice(data.ni,data.ni+12);const wet=h.find(x=>(x.precipitation||0)>=.2);
@@ -251,6 +281,7 @@ function render(){
   setSky(c.weather_code,!!c.is_day,c.wind_speed_10m);
   const today=d0;
   const srcTxt=model==='mix'?'Mix: ICON, danach ECMWF/GFS':LBL[model];
+  const rc=$('#rcard');document.querySelector('main').appendChild(rc);
   $('#app').innerHTML=`
   <section class="hero">
     <h1>${esc(place.name)}</h1><div class="sub">${esc([place.admin,place.country].filter(Boolean).join(', '))}</div>
@@ -258,13 +289,17 @@ function render(){
     <div class="cond">${esc(condTxt(c.weather_code,c.is_day))}</div>
     <div class="hl">H: ${r0(today.temperature_2m_max)}° · T: ${r0(today.temperature_2m_min)}° · gefühlt ${r0(c.apparent_temperature)}°</div>
   </section>
+  <section class="card txt"><h2>📝 Wetterbericht</h2><div id="txt"></div></section>
   <section class="card"><h2>🕒 Stündliche Vorhersage · ${esc(srcTxt)}</h2><p class="note">${esc(summary())}</p>
     <div class="hscroll" id="hs"><div class="hrow" id="hrow"></div></div></section>
+  <div id="rslot"></div>
+  <div id="snow"></div>
   <section class="card"><h2>📅 14-Tage-Vorhersage</h2><div class="days" id="days"></div></section>
   <section class="card"><h2>📈 Temperaturtrend & Modellvergleich (Höchstwerte)</h2><div class="fig" id="trend"></div>
     <div class="leg"><span style="--c:#ffb347">Max (Auswahl)</span><span style="--c:#7fd0ff">Min (Auswahl)</span><span style="--c:#ff6fae">ICON</span><span style="--c:#b8f36b">ECMWF</span><span style="--c:#c9a8ff">GFS</span><span style="--c:#5fb4ff">Niederschlag mm</span></div></section>
   <section class="grid" id="tiles"></section>`;
-  renderHours();renderDays();renderTiles();drawTrend();
+  renderHours();renderDays();renderTiles();drawTrend();renderText();renderSnow();
+  $('#rslot').replaceWith(rc);rc.hidden=false;updateRadar();
 }
 function renderHours(){
   const{hours,ni}=data;const hs=hours.slice(ni,ni+48);const cw=58;
@@ -279,7 +314,7 @@ function renderHours(){
   const svg=`<svg id="hcurve" width="${hs.length*cw}" height="${ch+30}" style="position:absolute;left:0;top:96px;z-index:0"><defs><linearGradient id="${gid}" x1="0" x2="1">${stops}</linearGradient></defs>${bars}<path d="${path}" fill="none" stroke="url(#${gid})" stroke-width="3" stroke-linecap="round"/>${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="#fff"/><text x="${p[0]}" y="${p[1]-8}" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">${r0(hs[i].temperature_2m)}°</text>`).join('')}</svg>`;
   const cells=hs.map((h,i)=>{const isNew=h.t.slice(11,13)==='00';const lab=i===0?'Jetzt':isNew?WD[pd(h.t).getDay()]:h.t.slice(11,13)+' Uhr';
     const pp=h.precipitation_probability;
-    return`<div class="hc ${i===0?'day0':''}" style="${isNew&&i?'border-left:1px solid var(--line)':''}"><div class="t">${lab}</div>${icon(h.weather_code,!!h.is_day,i<12)}<div class="pp">${pp!=null&&pp>=10?r0(pp)+'%':(h.precipitation>=.1?(h.precipitation).toFixed(1)+'mm':'')}</div><div style="height:${ch+44}px"></div><div class="w"><svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${(h.wind_direction_10m||0)+180}deg);vertical-align:-1px"><path d="M6 1l4 9-4-2-4 2z" fill="#fff"/></svg> ${r0(h.wind_speed_10m)}<br><span style="font-size:10px">km/h</span></div></div>`}).join('');
+    return`<div class="hc ${i===0?'day0':''}" style="${isNew&&i?'border-left:1px solid var(--line)':''}"><div class="t">${lab}</div>${icon(h.weather_code,!!h.is_day,i<12)}<div class="pp">${h.snowfall>=.1?`<span style="color:#fff">❄${cm(h.snowfall)}</span>`:pp!=null&&pp>=10?r0(pp)+'%':(h.precipitation>=.1?(h.precipitation).toFixed(1)+'mm':'')}</div><div style="height:${ch+56}px"></div><div class="w"><svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${(h.wind_direction_10m||0)+180}deg);vertical-align:-1px"><path d="M6 1l4 9-4-2-4 2z" fill="#fff"/></svg> ${r0(h.wind_speed_10m)}<br><span style="font-size:10px">km/h</span></div></div>`}).join('');
   $('#hrow').innerHTML=cells+svg;$('#hrow').style.width=hs.length*cw+'px';
 }
 function renderDays(){
@@ -289,7 +324,7 @@ function renderDays(){
     const dot=i===0?`<b style="left:${(hours[ni].temperature_2m-lo)/span*100}%"></b>`:'';
     const pp=d.precipitation_probability_max;
     const sun=d.sunshine_duration!=null?(d.sunshine_duration/3600).toFixed(1)+' h Sonne':'';
-    return`<div class="d" tabindex="0" role="button" aria-expanded="false"><div class="nm">${nm}<small>${dt.getDate()}. ${MON[dt.getMonth()]}${model==='mix'&&d.src?`<span class="src" style="display:block;margin:0">${LBL[d.src]}</span>`:''}</small></div>${icon(d.weather_code,true,false)}<div class="p">${pp!=null&&pp>=10?r0(pp)+'%':''}${d.precipitation_sum>=.1?`<br><span style="font-weight:400">${d.precipitation_sum.toFixed(1)} mm</span>`:''}</div><div class="lo">${r0(d.temperature_2m_min)}°</div><div class="bar"><i style="left:${l}%;width:${Math.max(w,2)}%;background:linear-gradient(90deg,${tcol(d.temperature_2m_min)},${tcol(d.temperature_2m_max)})"></i>${dot}</div><div class="hi">${r0(d.temperature_2m_max)}°</div>
+    return`<div class="d" tabindex="0" role="button" aria-expanded="false"><div class="nm">${nm}<small>${dt.getDate()}. ${MON[dt.getMonth()]}${model==='mix'&&d.src?`<span class="src" style="display:block;margin:0">${LBL[d.src]}</span>`:''}</small></div>${icon(d.weather_code,true,false)}<div class="p">${pp!=null&&pp>=10?r0(pp)+'%':''}${d.snowfall_sum>=.1?`<br><span style="font-weight:600;color:#fff">❄ ${cm(d.snowfall_sum)} cm</span>`:d.precipitation_sum>=.1?`<br><span style="font-weight:400">${d.precipitation_sum.toFixed(1)} mm</span>`:''}</div><div class="lo">${r0(d.temperature_2m_min)}°</div><div class="bar"><i style="left:${l}%;width:${Math.max(w,2)}%;background:linear-gradient(90deg,${tcol(d.temperature_2m_min)},${tcol(d.temperature_2m_max)})"></i>${dot}</div><div class="hi">${r0(d.temperature_2m_max)}°</div>
     <div class="dx"><span>${esc(condTxt(d.weather_code,true))}</span><span>💨 ${r0(d.wind_speed_10m_max)} km/h ${dirTxt(d.wind_direction_10m_dominant)}, Böen ${r0(d.wind_gusts_10m_max)}</span>${d.uv_index_max!=null?`<span>☀️ UV ${d.uv_index_max.toFixed(0)}</span>`:''}${sun?`<span>🌤 ${sun}</span>`:''}${d.sunrise?`<span>🌅 ${hm(d.sunrise)} – ${hm(d.sunset)}</span>`:''}</div></div>`}).join('');
   document.querySelectorAll('.d').forEach(el=>{const t=()=>{el.classList.toggle('open');el.setAttribute('aria-expanded',el.classList.contains('open'))};el.onclick=t;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();t()}}});
 }
@@ -325,20 +360,145 @@ function drawTrend(){
   box.innerHTML=`<svg viewBox="0 0 ${Wd} ${Hd}">${grid}${bars}${band}${line(S.icon,'#ff6fae',1.4,'4 3')}${line(S.ecmwf,'#b8f36b',1.4,'4 3')}${line(S.gfs,'#c9a8ff',1.4,'4 3')}${line(days.map(d=>d.temperature_2m_min),'#7fd0ff',2.6)}${line(days.map(d=>d.temperature_2m_max),'#ffb347',2.6)}${days.map((d,i)=>`<circle cx="${xs(i)}" cy="${ys(d.temperature_2m_max)}" r="2.6" fill="#ffb347"/>`).join('')}${lbl}</svg>`;
 }
 
+/* ---------- Wetterbericht (Text) ---------- */
+function list(a){return a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1]}
+function dayLine(d,i){
+  const nm=i===0?'Heute':i===1?'Morgen':WDL[pd(d.t).getDay()];
+  let s=`<b>${nm}:</b> ${esc(condTxt(d.weather_code,true))}, Höchstwerte um ${r0(d.temperature_2m_max)}°, Tiefstwerte ${r0(d.temperature_2m_min)}°.`;
+  if(d.snowfall_sum>=.5)s+=` Dabei kommen etwa <b>${cm(d.snowfall_sum)} cm Neuschnee</b> zusammen.`;
+  else if(d.precipitation_sum>=5)s+=` Kräftiger Niederschlag, um ${r0(d.precipitation_sum)} mm.`;
+  else if(d.precipitation_sum>=1)s+=` Zeitweise nass, etwa ${d.precipitation_sum.toFixed(1).replace('.',',')} mm.`;
+  else if(d.precipitation_sum<.2&&d.weather_code<50&&d.sunshine_duration>5*3600)s+=` Trocken mit rund ${r0(d.sunshine_duration/3600)} Stunden Sonne.`;
+  else if(d.precipitation_sum<.2&&d.weather_code<50)s+=' Es bleibt trocken.';
+  if(d.wind_gusts_10m_max>=75)s+=` Achtung: Sturmböen bis ${r0(d.wind_gusts_10m_max)} km/h!`;
+  else if(d.wind_gusts_10m_max>=50)s+=` Windig, Böen bis ${r0(d.wind_gusts_10m_max)} km/h.`;
+  return s;
+}
+function periodLine(ds,title,ref){
+  if(!ds.length)return'';
+  const avg=a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const mx=ds.map(d=>d.temperature_2m_max),mn=ds.map(d=>d.temperature_2m_min);
+  const dT=avg(mx)-ref;
+  let s=`<b>${title}:</b> `;
+  s+=dT>=3?'Es wird deutlich milder':dT>=1.2?'Es wird etwas milder':dT<=-3?'Es wird deutlich kälter':dT<=-1.2?'Es wird etwas kühler':'Die Temperaturen ändern sich kaum';
+  s+=`, Höchstwerte zwischen ${r0(Math.min(...mx))} und ${r0(Math.max(...mx))}°.`;
+  const nm=d=>WD[pd(d.t).getDay()];
+  const snow=ds.filter(d=>d.snowfall_sum>=.5),wet=ds.filter(d=>d.precipitation_sum>=1&&!(d.snowfall_sum>=.5));
+  if(snow.length){const tot=snow.reduce((a,d)=>a+d.snowfall_sum,0);s+=` Schnee ist ${snow.length===1?'am '+nm(snow[0]):'an '+list(snow.map(nm))} möglich, insgesamt etwa <b>${cm(tot)} cm</b>.`}
+  if(wet.length>=ds.length-1&&ds.length>2)s+=' Es bleibt wechselhaft mit fast täglichem Regen.';
+  else if(wet.length)s+=` Regen vor allem ${wet.length===1?'am '+nm(wet[0]):'am '+list(wet.map(nm))}.`;
+  else if(!snow.length)s+=' Überwiegend trocken.';
+  const fr=mn.filter(t=>t<0).length;
+  if(fr)s+=fr===ds.length?` Jede Nacht Frost, bis ${r0(Math.min(...mn))}°.`:` In ${fr} ${fr===1?'Nacht':'Nächten'} Frost bis ${r0(Math.min(...mn))}°.`;
+  const st=ds.filter(d=>d.wind_gusts_10m_max>=65);if(st.length)s+=` Stürmisch ${st.length===1?'am '+nm(st[0]):'am '+list(st.map(nm))}.`;
+  return s;
+}
+function spread(from,to){
+  const D=raw.daily,diffs=[];
+  for(const d of data.days.slice(from,to)){const i=D.time.indexOf(d.t);const v=Object.values(MODELS).map(m=>D['temperature_2m_max_'+m]?.[i]).filter(x=>x!=null);if(v.length>1)diffs.push(Math.max(...v)-Math.min(...v))}
+  return diffs.length?diffs.reduce((a,b)=>a+b,0)/diffs.length:null;
+}
+function renderText(){
+  const ds=data.days;const out=[dayLine(ds[0],0),dayLine(ds[1],1)];
+  const ref=(ds[0].temperature_2m_max+ds[1].temperature_2m_max)/2;
+  out.push(periodLine(ds.slice(2,7),'Die nächsten Tage',ref));
+  const later=ds.slice(7,14);
+  if(later.length){let s=periodLine(later,'Ab nächster Woche',ds.slice(2,7).reduce((a,d)=>a+d.temperature_2m_max,0)/5);
+    const sp=spread(7,14);
+    if(sp!=null)s+=sp>=5?` Die Modelle sind sich hier noch sehr uneinig (bis ${r0(sp)}° Unterschied), der Trend ist unsicher.`:sp>=2.5?' Die Modelle weichen etwas voneinander ab, also Tendenz mit Vorsicht genießen.':' Die Modelle liegen recht nah beieinander, der Trend ist ziemlich sicher.';
+    out.push(s)}
+  $('#txt').innerHTML=out.filter(Boolean).map(p=>`<p>${p}</p>`).join('');
+}
+
+/* ---------- Schnee ---------- */
+function renderSnow(){
+  const{hours,ni,days}=data;const sum=n=>hours.slice(ni,ni+n).reduce((a,h)=>a+(h.snowfall||0),0);
+  const s24=sum(24),s48=sum(48),s7=sum(168),s14=days.reduce((a,d)=>a+(d.snowfall_sum||0),0);
+  const depth=hours[ni].snow_depth!=null?hours[ni].snow_depth*100:null;
+  if(s14<.2&&!(depth>=.5)){$('#snow').innerHTML='';return}
+  const D=raw.daily;const mods=Object.entries(MODELS).map(([k,m])=>{const a=D['snowfall_sum_'+m];if(!a)return null;const v=a.slice(0,7);if(v.some(x=>x==null))return null;return`${LBL[k]} ${cm(v.reduce((x,y)=>x+y,0))} cm`}).filter(Boolean);
+  const mx=Math.max(1,...days.map(d=>d.snowfall_sum||0));
+  $('#snow').innerHTML=`<section class="card"><h2>❄️ Neuschnee</h2>
+  <div class="snow4"><div><b>${cm(s24)}</b><small>cm · 24 h</small></div><div><b>${cm(s48)}</b><small>cm · 48 h</small></div><div><b>${cm(s7)}</b><small>cm · 7 Tage</small></div><div><b>${cm(s14)}</b><small>cm · 14 Tage</small></div></div>
+  <div class="sbars">${days.map(d=>{const v=d.snowfall_sum||0;return`<div>${v>=.5?cm(v):''}<i style="height:${v>0?Math.max(2,v/mx*60):0}px"></i>${WD[pd(d.t).getDay()]}</div>`}).join('')}</div>
+  <p class="smod">${depth!=null?`Aktuelle Schneehöhe laut Modell: <b style="color:#fff">${cm(depth)} cm</b>. `:''}${mods.length?'Neuschnee nächste 7 Tage je Modell: '+esc(mods.join(' · ')):''}</p></section>`;
+}
+
+/* ---------- Regenradar ---------- */
+const RD={map:null,base:null,lab:null,mark:null,frames:[],i:0,timer:null,prov:null,loadedFor:null,stamp:0};
+let LP=null;
+function loadLeaflet(){if(window.L)return Promise.resolve();if(LP)return LP;
+  LP=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
+    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=res;s.onerror=()=>{LP=null;rej(new Error('Leaflet'))};document.head.appendChild(s)});return LP}
+const inDE=()=>place.cc?place.cc==='DE':(place.lat>47.2&&place.lat<55.1&&place.lon>5.8&&place.lon<15.1);
+let radarPref=null; // null = automatisch nach Land
+function radarProv(){return radarPref||(inDE()?'dwd':'rv')}
+async function updateRadar(){
+  try{await loadLeaflet()}catch(e){$('#rinfo').textContent='Karte konnte nicht geladen werden (keine Verbindung?).';return}
+  const L=window.L;
+  if(!RD.map){
+    RD.map=L.map('rmap',{zoomControl:true,dragging:!L.Browser.mobile,tap:false,scrollWheelZoom:false,attributionControl:true});
+    RD.map.createPane('labels');RD.map.getPane('labels').style.zIndex=650;RD.map.getPane('labels').style.pointerEvents='none';
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{maxZoom:12,attribution:'© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/">CARTO</a>'}).addTo(RD.map);
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:12,pane:'labels'}).addTo(RD.map);
+  }
+  RD.map.invalidateSize();
+  const prov=radarProv();
+  RD.map.setView([place.lat,place.lon],prov==='dwd'?8:7);
+  if(RD.mark)RD.mark.remove();
+  RD.mark=L.circleMarker([place.lat,place.lon],{radius:6,color:'#fff',weight:2,fillColor:'#ff4d6d',fillOpacity:1,pane:'labels'}).addTo(RD.map);
+  document.querySelectorAll('#rprov button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===prov));
+  if(RD.prov!==prov||Date.now()-RD.stamp>5*60e3)await loadFrames(prov);
+}
+async function loadFrames(prov){
+  const L=window.L;stopRadar();RD.frames.forEach(f=>f.layer.remove());RD.frames=[];RD.prov=prov;RD.stamp=Date.now();
+  $('#rinfo').textContent='Lade Radarbilder …';
+  try{
+    if(prov==='dwd'){
+      const step=5*60e3,t0=Math.floor((Date.now()-10*60e3)/step)*step;
+      for(let k=18;k>=0;k--){const d=new Date(t0-k*step);
+        RD.frames.push({time:d,layer:L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{layers:'dwd:Niederschlagsradar',format:'image/png',transparent:true,version:'1.3.0',time:d.toISOString().replace(/\.\d+Z$/,'.000Z'),opacity:0,attribution:'Radar © <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'})})}
+      $('#rinfo').textContent='Quelle: DWD-Radarverbund, letzte 90 Minuten in 5-Minuten-Schritten.'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
+    }else{
+      const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');const j=await r.json();
+      const fr=[...(j.radar?.past||[]),...(j.radar?.nowcast||[])];
+      for(const f of fr)RD.frames.push({time:new Date(f.time*1000),fc:(j.radar?.nowcast||[]).includes(f),layer:L.tileLayer(j.host+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{opacity:0,maxNativeZoom:7,maxZoom:12,attribution:'Radar © <a href="https://www.rainviewer.com/">RainViewer</a>'})});
+      $('#rinfo').textContent='Quelle: RainViewer (weltweit), letzte 2 Stunden.'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
+    }
+  }catch(e){$('#rinfo').textContent='Radardaten konnten nicht geladen werden.';return}
+  if(!RD.frames.length){$('#rinfo').textContent='Keine Radardaten verfügbar.';return}
+  RD.frames.forEach(f=>f.layer.addTo(RD.map));
+  const sl=$('#rslider');sl.max=RD.frames.length-1;showFrame(RD.frames.length-1);
+  setTimeout(playRadar,800);
+}
+function showFrame(i){
+  if(!RD.frames.length)return;RD.i=i;RD.frames.forEach((f,k)=>f.layer.setOpacity(k===i?.8:0));
+  const f=RD.frames[i],min=Math.round((Date.now()-f.time)/60e3);
+  $('#rslider').value=i;
+  $('#rtime').textContent=f.time.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(f.fc?' ⏩':'');
+  $('#rtime').title=min>0?`vor ${min} min`:'Prognose';
+}
+function playRadar(){stopRadar();$('#rplay').textContent='❚❚';$('#rplay').setAttribute('aria-label','Pause');
+  RD.timer=setInterval(()=>{const n=RD.i>=RD.frames.length-1?0:RD.i+1;showFrame(n);if(n===RD.frames.length-1){clearInterval(RD.timer);RD.timer=setTimeout(playRadar,1500)}},450)}
+function stopRadar(){clearInterval(RD.timer);clearTimeout(RD.timer);RD.timer=null;$('#rplay').textContent='▶';$('#rplay').setAttribute('aria-label','Abspielen')}
+$('#rplay').onclick=()=>RD.timer?stopRadar():playRadar();
+$('#rslider').oninput=e=>{stopRadar();showFrame(+e.target.value)};
+document.querySelectorAll('#rprov button').forEach(b=>b.onclick=()=>{radarPref=b.dataset.p;updateRadar()});
+
 /* ---------- Suche / Standort / Modell ---------- */
 let st;
 $('#q').addEventListener('input',e=>{clearTimeout(st);const v=e.target.value.trim();if(v.length<2){$('#sug').style.display='none';return}
   st=setTimeout(async()=>{try{const r=await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=7&language=de&format=json`);const j=await r.json();const res=j.results||[];
     $('#sug').innerHTML=res.length?res.map((p,i)=>`<button data-i="${i}">${esc(p.name)} <small>${esc([p.admin1,p.country].filter(Boolean).join(', '))}</small></button>`).join(''):'<button disabled>Kein Ort gefunden</button>';
     $('#sug').style.display='block';
-    $('#sug').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const p=res[+b.dataset.i];setPlace({name:p.name,admin:p.admin1||'',country:p.country||'',lat:p.latitude,lon:p.longitude})});
+    $('#sug').querySelectorAll('button[data-i]').forEach(b=>b.onclick=()=>{const p=res[+b.dataset.i];setPlace({name:p.name,admin:p.admin1||'',country:p.country||'',cc:(p.country_code||'').toUpperCase(),lat:p.latitude,lon:p.longitude})});
   }catch(err){$('#sug').innerHTML='<button disabled>Suche nicht erreichbar</button>';$('#sug').style.display='block'}},300)});
 document.addEventListener('click',e=>{if(!e.target.closest('.srch'))$('#sug').style.display='none'});
 function setPlace(p){place=p;store.set('wx_place',p);$('#q').value='';$('#sug').style.display='none';load()}
 $('#loc').onclick=()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(async pos=>{const{latitude:la,longitude:lo}=pos.coords;
-  let name='Mein Standort',admin='',country='';
-  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${lo}&format=json&accept-language=de&zoom=10`);const j=await r.json();const a=j.address||{};name=a.city||a.town||a.village||a.municipality||name;admin=a.state||'';country=a.country||''}catch(e){}
-  setPlace({name,admin,country,lat:+la.toFixed(3),lon:+lo.toFixed(3)})},()=>{$('#q').placeholder='Standort nicht erlaubt – Ort suchen …'},{timeout:10000})};
+  let name='Mein Standort',admin='',country='',cc='';
+  try{const r=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${la}&lon=${lo}&format=json&accept-language=de&zoom=10`);const j=await r.json();const a=j.address||{};name=a.city||a.town||a.village||a.municipality||name;admin=a.state||'';country=a.country||'';cc=(a.country_code||'').toUpperCase()}catch(e){}
+  setPlace({name,admin,country,cc,lat:+la.toFixed(3),lon:+lo.toFixed(3)})},()=>{$('#q').placeholder='Standort nicht erlaubt – Ort suchen …'},{timeout:10000})};
 document.querySelectorAll('#models button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.m===model);b.onclick=()=>{model=b.dataset.m;store.set('wx_model',model);document.querySelectorAll('#models button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(raw){build();render()}}});
 
 const ro=new ResizeObserver(()=>{if(data)drawTrend()});ro.observe(document.querySelector('main'));
