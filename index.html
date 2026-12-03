@@ -93,7 +93,12 @@ input,select,button{font:inherit;color:inherit}
 .rprov button{height:30px;border-radius:15px;border:1px solid var(--line);background:rgba(0,0,0,.12);padding:0 10px;font-size:12px;cursor:pointer}
 .rprov button[aria-pressed=true]{background:#fff;color:#123;font-weight:600}
 .rleg{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-top:6px;flex-wrap:wrap}
-.rleg i{flex:1;min-width:120px;height:8px;border-radius:4px;background:linear-gradient(90deg,#9be7ff,#3fa0ff,#2a5fd8,#ffe14d,#ff8a00,#ff2d2d,#c400c4)}
+.rleg{display:block}.rleg .sc{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:1px}
+.rleg .sc span{height:10px}.rleg .sc span:first-child{border-radius:5px 0 0 5px}.rleg .sc span:last-child{border-radius:0 5px 5px 0}
+.rleg .lb{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));font-size:10px;color:var(--mut);margin-top:3px}
+.rleg .lb span{text-align:left;white-space:nowrap;overflow:visible}
+.rleg .u{font-size:11px;color:var(--mut);margin-top:2px}
+#rtime.fc{color:#ffd166;font-weight:600}
 #rinfo{font-size:12px;color:var(--mut);margin-top:6px}
 .leaflet-container{font:12px Outfit,system-ui,sans-serif}
 .snow4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
@@ -139,7 +144,7 @@ input,select,button{font:inherit;color:inherit}
     <h2>📡 Regenradar <span class="rprov" id="rprov"><button data-p="dwd" aria-pressed="false">DWD</button><button data-p="rv" aria-pressed="false">RainViewer</button></span></h2>
     <div id="rmap"></div>
     <div class="rbar"><button class="btn" id="rplay" aria-label="Abspielen">▶</button><input type="range" id="rslider" min="0" max="0" value="0" aria-label="Radarzeit"><span id="rtime">–</span></div>
-    <div class="rleg"><span>leicht</span><i></i><span>stark</span></div>
+    <div class="rleg" id="rleg"></div>
     <div id="rinfo"></div>
   </section>
   <div id="app"><div id="msg"><div class="spin"></div>Lade Wetterdaten …</div></div>
@@ -425,6 +430,14 @@ function renderSnow(){
 }
 
 /* ---------- Regenradar ---------- */
+const MAPBOX_TOKEN='pk.eyJ1Ijoiam9oYW5uZXNzY2hvZW4xIiwiYSI6ImNtcW84ZnVlNDBiOWIyc3IwaXh4NnJiam4ifQ.FipNyWTpF7yQbdmiD-edEA';
+// Original-Farbtabelle des DWD-Niederschlagsradars (mm/h), aus der WMS-Legende
+const DWD_CT=[['#33ffff','0,1'],['#1acc9a','0,2'],['#019934','0,4'],['#4db31b','1'],['#99cc01','2'],['#cce601','3'],['#ffff01','5'],['#ffc401','7,5'],['#ff8901','10'],['#ff4501','15'],['#fe0000','30'],['#e5004c','45'],['#cc0098','75'],['#6600cb','100']];
+function radarLegend(prov){
+  const el=$('#rleg');
+  if(prov==='dwd')el.innerHTML=`<div class="sc">${DWD_CT.map(c=>`<span style="background:${c[0]}"></span>`).join('')}</div><div class="lb">${DWD_CT.map((c,i)=>`<span>${i%2?'':c[1]}</span>`).join('')}</div><div class="u">Niederschlag in mm/h (Farbskala des DWD) · grau = außerhalb der Radarabdeckung</div>`;
+  else el.innerHTML='<div class="u">Farben von RainViewer: hell = leichter, kräftig = starker Niederschlag</div>';
+}
 const RD={map:null,base:null,lab:null,mark:null,frames:[],i:0,timer:null,prov:null,loadedFor:null,stamp:0};
 let LP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve();if(LP)return LP;
@@ -439,8 +452,7 @@ async function updateRadar(){
   if(!RD.map){
     RD.map=L.map('rmap',{zoomControl:true,dragging:!L.Browser.mobile,tap:false,scrollWheelZoom:false,attributionControl:true});
     RD.map.createPane('labels');RD.map.getPane('labels').style.zIndex=650;RD.map.getPane('labels').style.pointerEvents='none';
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png',{maxZoom:12,attribution:'© <a href="https://www.openstreetmap.org/copyright">OSM</a> © <a href="https://carto.com/">CARTO</a>'}).addTo(RD.map);
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}{r}.png',{maxZoom:12,pane:'labels'}).addTo(RD.map);
+    L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token='+MAPBOX_TOKEN,{tileSize:512,zoomOffset:-1,maxZoom:12,attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OSM</a>'}).addTo(RD.map);
   }
   RD.map.invalidateSize();
   const prov=radarProv();
@@ -455,10 +467,11 @@ async function loadFrames(prov){
   $('#rinfo').textContent='Lade Radarbilder …';
   try{
     if(prov==='dwd'){
-      const step=5*60e3,t0=Math.floor((Date.now()-10*60e3)/step)*step;
-      for(let k=18;k>=0;k--){const d=new Date(t0-k*step);
-        RD.frames.push({time:d,layer:L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{layers:'dwd:Niederschlagsradar',format:'image/png',transparent:true,version:'1.3.0',time:d.toISOString().replace(/\.\d+Z$/,'.000Z'),opacity:0,attribution:'Radar © <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'})})}
-      $('#rinfo').textContent='Quelle: DWD-Radarverbund, letzte 90 Minuten in 5-Minuten-Schritten.'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
+      const step=10*60e3,now=Date.now(),t0=Math.floor((now-5*60e3)/(5*60e3))*(5*60e3);
+      // 60 Minuten Vergangenheit + 2 Stunden DWD-Nowcast (Prognose), alle 10 Minuten
+      for(let k=-6;k<=12;k++){const d=new Date(t0+k*step);
+        RD.frames.push({time:d,fc:k>0,layer:L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{layers:'dwd:Niederschlagsradar',format:'image/png',transparent:true,version:'1.3.0',time:d.toISOString().replace(/\.\d+Z$/,'.000Z'),opacity:0,attribution:'Radar © <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'})})}
+      $('#rinfo').textContent='Quelle: DWD-Radarverbund. Letzte Stunde gemessen, danach 2 Stunden Radar-Prognose (gelbe Uhrzeit).'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
     }else{
       const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');const j=await r.json();
       const fr=[...(j.radar?.past||[]),...(j.radar?.nowcast||[])];
@@ -466,16 +479,17 @@ async function loadFrames(prov){
       $('#rinfo').textContent='Quelle: RainViewer (weltweit), letzte 2 Stunden.'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
     }
   }catch(e){$('#rinfo').textContent='Radardaten konnten nicht geladen werden.';return}
+  radarLegend(prov);
   if(!RD.frames.length){$('#rinfo').textContent='Keine Radardaten verfügbar.';return}
   RD.frames.forEach(f=>f.layer.addTo(RD.map));
-  const sl=$('#rslider');sl.max=RD.frames.length-1;showFrame(RD.frames.length-1);
+  const sl=$('#rslider');sl.max=RD.frames.length-1;const last=RD.frames.reduce((a,f,k)=>f.fc?a:k,0);showFrame(last);
   setTimeout(playRadar,800);
 }
 function showFrame(i){
   if(!RD.frames.length)return;RD.i=i;RD.frames.forEach((f,k)=>f.layer.setOpacity(k===i?.8:0));
   const f=RD.frames[i],min=Math.round((Date.now()-f.time)/60e3);
   $('#rslider').value=i;
-  $('#rtime').textContent=f.time.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+(f.fc?' ⏩':'');
+  $('#rtime').textContent=(f.fc?'+ ':'')+f.time.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});$('#rtime').className=f.fc?'fc':'';
   $('#rtime').title=min>0?`vor ${min} min`:'Prognose';
 }
 function playRadar(){stopRadar();$('#rplay').textContent='❚❚';$('#rplay').setAttribute('aria-label','Pause');
