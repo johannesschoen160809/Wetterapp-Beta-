@@ -159,6 +159,7 @@ input,select,button{font:inherit;color:inherit}
 #rtime.fc{color:#ffd166;font-weight:600}
 #rinfo{font-size:12px;color:var(--mut);margin-top:6px}
 .leaflet-container{font:12px Outfit,system-ui,sans-serif}
+.leaflet-control-attribution{font-size:9px!important;line-height:1.3;max-width:75%;background:rgba(20,26,36,.7)!important;color:#bbb!important}.leaflet-control-attribution a{color:#ddd!important}
 .snow4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;text-align:center}
 .snow4 div{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 4px}
 .snow4 b{display:block;font-size:24px;font-weight:600}.snow4 small{color:var(--mut);font-size:12px}
@@ -203,7 +204,7 @@ input,select,button{font:inherit;color:inherit}
     <button data-m="gfs" aria-pressed="false">GFS (NOAA)</button>
   </div>
   <section class="card" id="rcard" hidden>
-    <h2><svg class="si" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity=".5"/><circle cx="12" cy="12" r="5" opacity=".75"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg>Regenradar <span class="rprov" id="rprov"><button data-p="dwd" aria-pressed="false">DWD</button><button data-p="rv" aria-pressed="false">RainViewer</button></span></h2>
+    <h2><svg class="si" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity=".5"/><circle cx="12" cy="12" r="5" opacity=".75"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1.6" fill="#fff"/></svg>Regenradar <span class="rprov" id="rprov"><button data-p="de" aria-pressed="false" title="Radar Deutschland">DE</button><button data-p="at" aria-pressed="false" title="Radar Österreich">AT</button><button data-p="eu" aria-pressed="false" title="Radar Europa (EUMETNET OPERA)">Europa</button><button data-p="rv" aria-pressed="false" title="RainViewer, weltweit">Welt</button></span></h2>
     <div id="rmap"></div>
     <div class="rbar"><button class="btn" id="rplay" aria-label="Abspielen">▶</button><input type="range" id="rslider" min="0" max="0" value="0" aria-label="Radarzeit"><span id="rtime">–</span></div>
     <div class="rleg" id="rleg"></div>
@@ -875,52 +876,107 @@ function renderSnow(){
 const MAPBOX_TOKEN='pk.eyJ1Ijoiam9oYW5uZXNzY2hvZW4xIiwiYSI6ImNtcW84ZnVlNDBiOWIyc3IwaXh4NnJiam4ifQ.FipNyWTpF7yQbdmiD-edEA';
 // Original-Farbtabelle des DWD-Niederschlagsradars (mm/h), aus der WMS-Legende
 const DWD_CT=[['#33ffff','0,1'],['#1acc9a','0,2'],['#019934','0,4'],['#4db31b','1'],['#99cc01','2'],['#cce601','3'],['#ffff01','5'],['#ffc401','7,5'],['#ff8901','10'],['#ff4501','15'],['#fe0000','30'],['#e5004c','45'],['#cc0098','75'],['#6600cb','100']];
+/* ---------- Radar: eigene Radare von stormlightradar.com (DE, AT, EUMETNET OPERA) ---------- */
+const SLR='https://stormlightradar.com/';
+const PAL_STD=['#f6feff','#9ef3ff','#50f1ff','#11fcff','#27ffc0','#52fb6c','#21d62f','#03a906','#0b7602','#6da32e','#f1f569','#fed42f','#ffa400','#ff6500','#ff3000','#fc0400','#c80000','#ad0025','#e600b2','#ff58f3','#ffeefe'];
+const LEG={
+  std:{c:PAL_STD,t:['0','','','','','17','','','','','35','','','','','55','','','','','70'],u:'Reflektivität in dBZ (Radar Standard) · ab ca. 20 dBZ leichter, ab 40 dBZ kräftiger Regen, ab 55 dBZ Hagel möglich'},
+  at:{c:['#7dfcfc','#4ae8f5','#24c0f0','#1030d8','#17a52a','#5ab40c','#ffd200','#ff9000','#f52000','#b00000','#f050c0','#c020b0','#7a1a9a'],t:['0,1','0,2','0,4','1','2,3','5,1','12','24','44','80','146','268','491'],u:'Niederschlag in mm/h (GeoSphere Austria INCA)'},
+  dwd:{c:DWD_CT.map(x=>x[0]),t:DWD_CT.map(x=>x[1]),u:'Niederschlag in mm/h (Farbskala des DWD)'},
+  rv:{c:null,u:'Farben von RainViewer: hell = leichter, kräftig = starker Niederschlag'}};
+// Fest hinterlegt (aus den Manifesten), falls die JSON-Dateien wegen CORS nicht lesbar sind
+const SRC={
+  de:{name:'Radar Deutschland',json:'radar_viper.json',bounds:[[46.1,3.7],[55.95,16.9]],step:300,file:t=>`viper/hb_${t}.png`,leg:'std',zoom:8,attr:'Radar © DWD · Darstellung <a href="https://stormlightradar.com/">Stormlight Radar</a>'},
+  at:{name:'Radar Österreich',json:'atradar.json',bounds:[[45.6,8.2],[49.42,17.65]],step:900,file:t=>`atradar/at_${t}.png`,leg:'at',zoom:8,attr:'Radar © GeoSphere Austria (INCA) · <a href="https://stormlightradar.com/">Stormlight Radar</a>'},
+  eu:{name:'Radar Europa',json:'opera.json',bounds:[[34.5,-12],[68,36]],step:300,file:t=>`opera/op_${t}.png`,leg:'std',zoom:7,attr:'Radar © <a href="https://www.eumetnet.eu/">EUMETNET OPERA</a> (CC BY 4.0) · <a href="https://stormlightradar.com/">Stormlight Radar</a>'}};
 function radarLegend(prov){
-  const el=$('#rleg');
-  if(prov==='dwd')el.innerHTML=`<div class="sc">${DWD_CT.map(c=>`<span style="background:${c[0]}"></span>`).join('')}</div><div class="lb">${DWD_CT.map((c,i)=>`<span>${i%2?'':c[1]}</span>`).join('')}</div><div class="u">Niederschlag in mm/h (Farbskala des DWD) · grau = außerhalb der Radarabdeckung</div>`;
-  else el.innerHTML='<div class="u">Farben von RainViewer: hell = leichter, kräftig = starker Niederschlag</div>';
+  const L=LEG[SRC[prov]?SRC[prov].leg:prov],el=$('#rleg');
+  if(!L.c){el.innerHTML=`<div class="u">${L.u}</div>`;return}
+  const g=`grid-template-columns:repeat(${L.c.length},minmax(0,1fr))`;
+  el.innerHTML=`<div class="sc" style="${g}">${L.c.map(c=>`<span style="background:${c}"></span>`).join('')}</div><div class="lb" style="${g}">${L.t.map((t,i)=>`<span>${L.c.length>15||i%2===0?t:''}</span>`).join('')}</div><div class="u">${L.u}</div>`;
 }
-const RD={map:null,base:null,lab:null,mark:null,frames:[],i:0,timer:null,prov:null,loadedFor:null,stamp:0};
+const RD={map:null,mark:null,frames:[],i:0,timer:null,prov:null,stamp:0};
 let LP=null;
 function loadLeaflet(){if(window.L)return Promise.resolve();if(LP)return LP;
   LP=new Promise((res,rej)=>{const c=document.createElement('link');c.rel='stylesheet';c.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(c);
     const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';s.onload=res;s.onerror=()=>{LP=null;rej(new Error('Leaflet'))};document.head.appendChild(s)});return LP}
-const inDE=()=>place.cc?place.cc==='DE':(place.lat>47.2&&place.lat<55.1&&place.lon>5.8&&place.lon<15.1);
-let radarPref=null; // null = automatisch nach Land
-function radarProv(){return radarPref||(inDE()?'dwd':'rv')}
+const inB=(b,la,lo)=>la>b[0][0]+.3&&la<b[1][0]-.3&&lo>b[0][1]+.3&&lo<b[1][1]-.3;
+let radarPref=null; // null = automatisch nach Ort
+function radarAuto(){
+  const la=place.lat,lo=place.lon,cc=place.cc;
+  if(cc==='AT'||(!cc&&inB(SRC.at.bounds,la,lo)&&lo>9.5))return'at';
+  if(cc==='DE'||(!cc&&la>47.2&&la<55.1&&lo>5.8&&lo<15.1))return'de';
+  if(inB(SRC.eu.bounds,la,lo))return'eu';
+  return'rv';
+}
+function radarProv(){return radarPref||radarAuto()}
 async function updateRadar(){
   try{await loadLeaflet()}catch(e){$('#rinfo').textContent='Karte konnte nicht geladen werden (keine Verbindung?).';return}
   const L=window.L;
   if(!RD.map){
     RD.map=L.map('rmap',{zoomControl:true,dragging:!L.Browser.mobile,tap:false,scrollWheelZoom:false,attributionControl:true});
+    RD.map.createPane('radar');RD.map.getPane('radar').style.zIndex=420;
+    RD.map.createPane('lbl');const lp=RD.map.getPane('lbl');lp.style.zIndex=430;lp.style.pointerEvents='none';lp.style.mixBlendMode='screen';
     RD.map.createPane('labels');RD.map.getPane('labels').style.zIndex=650;RD.map.getPane('labels').style.pointerEvents='none';
-    L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/dark-v11/tiles/512/{z}/{x}/{y}@2x?access_token='+MAPBOX_TOKEN,{tileSize:512,zoomOffset:-1,maxZoom:12,attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OSM</a>'}).addTo(RD.map);
+    // Kartenstil wie auf Stormlight Radar: dunkle Grundkarte + Ortsnamen/Grenzen darüber
+    L.tileLayer('https://api.mapbox.com/styles/v1/johannesschoen1/cmqo95yz000bm01se4de3dea8/tiles/512/{z}/{x}/{y}{r}?access_token='+MAPBOX_TOKEN,{tileSize:512,zoomOffset:-1,maxZoom:12,attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OSM</a>'}).addTo(RD.map);
+    L.tileLayer('https://api.mapbox.com/styles/v1/johannesschoen1/cmrov97fv001v01s4gtq90nk5/tiles/512/{z}/{x}/{y}{r}?access_token='+MAPBOX_TOKEN,{pane:'lbl',tileSize:512,zoomOffset:-1,maxZoom:12,interactive:false}).addTo(RD.map);
   }
   RD.map.invalidateSize();
   const prov=radarProv();
-  RD.map.setView([place.lat,place.lon],prov==='dwd'?8:7);
+  RD.map.setView([place.lat,place.lon],SRC[prov]?SRC[prov].zoom:7);
   if(RD.mark)RD.mark.remove();
   RD.mark=L.circleMarker([place.lat,place.lon],{radius:6,color:'#fff',weight:2,fillColor:'#ff4d6d',fillOpacity:1,pane:'labels'}).addTo(RD.map);
   document.querySelectorAll('#rprov button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===prov));
   if(RD.prov!==prov||Date.now()-RD.stamp>5*60e3)await loadFrames(prov);
 }
+function imgOk(url,ms=10000){return new Promise(res=>{const i=new Image();const to=setTimeout(()=>{i.src='';res(false)},ms);i.onload=()=>{clearTimeout(to);res(true)};i.onerror=()=>{clearTimeout(to);res(false)};i.src=url})}
+// Manifest lesen; geht das nicht (CORS), wird das neueste Bild über die Dateinamen gesucht
+async function slrFrames(prov){
+  const S=SRC[prov];
+  try{
+    const m=await jget(SLR+S.json+'?t='+Date.now(),8000);
+    const h=(m.history||[]).map(x=>({t:x.t,url:SLR+x.file+(x.g?'?g='+x.g:'')}));
+    if(!h.length&&m.file)h.push({t:m.valid_t,url:SLR+m.file+'?g='+m.generated});
+    const last=h.length?h[h.length-1].t:0;
+    let past=prov==='at'?h:h.filter(x=>(last-x.t)%600===0);
+    past=past.filter(x=>last-x.t<=(prov==='eu'?7200:3600));
+    const fc=(m.forecast||[]).filter(x=>x.min%10===0).map(x=>({t:x.t,fc:true,url:SLR+x.file+'?g='+m.generated}));
+    if(past.length)return{past,fc,via:'json'};
+  }catch(e){}
+  const now=Math.floor(Date.now()/1000),t0=Math.floor(now/S.step)*S.step;
+  const cand=Array.from({length:prov==='at'?4:8},(_,k)=>t0-k*S.step);
+  const ok=await Promise.all(cand.map(t=>imgOk(SLR+S.file(t))));
+  const k=ok.indexOf(true);if(k<0)throw new Error('keine aktuellen Bilder');
+  const last=cand[k],n=prov==='at'?4:prov==='eu'?12:6,st=prov==='at'?900:600;
+  const past=Array.from({length:n+1},(_,i)=>({t:last-(n-i)*st,url:SLR+S.file(last-(n-i)*st)}));
+  const fc=prov==='de'?Array.from({length:12},(_,i)=>{const m=(i+1)*10;return{t:last+m*60,fc:true,url:SLR+`viper/fcb_${String(m).padStart(3,'0')}.png?g=${last}`}}):[];
+  return{past,fc,via:'probe'};
+}
 async function loadFrames(prov){
   const L=window.L;stopRadar();RD.frames.forEach(f=>f.layer.remove());RD.frames=[];RD.prov=prov;RD.stamp=Date.now();
   $('#rinfo').textContent='Lade Radarbilder …';
+  const mob=L.Browser.mobile?' Zoomen mit zwei Fingern.':'';
   try{
-    if(prov==='dwd'){
+    if(SRC[prov]){
+      const S=SRC[prov],{past,fc}=await slrFrames(prov);
+      for(const f of [...past,...fc])RD.frames.push({time:new Date(f.t*1000),fc:!!f.fc,layer:L.imageOverlay(f.url,S.bounds,{pane:'radar',opacity:0,interactive:false,attribution:S.attr})});
+      const age=Math.round((Date.now()/1000-past[past.length-1].t)/60);
+      $('#rinfo').textContent=`${S.name} von Stormlight Radar · letztes Bild vor ${age} Min.`+(fc.length?' · danach 2 Stunden Prognose (gelbe Uhrzeit).':prov==='at'?' · letzte Stunde im 15-Minuten-Takt.':' · letzte 2 Stunden.')+mob;
+    }else if(prov==='dwd'){
       const step=10*60e3,now=Date.now(),t0=Math.floor((now-5*60e3)/(5*60e3))*(5*60e3);
-      // 60 Minuten Vergangenheit + 2 Stunden DWD-Nowcast (Prognose), alle 10 Minuten
       for(let k=-6;k<=12;k++){const d=new Date(t0+k*step);
-        RD.frames.push({time:d,fc:k>0,layer:L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{layers:'dwd:Niederschlagsradar',format:'image/png',transparent:true,version:'1.3.0',time:d.toISOString().replace(/\.\d+Z$/,'.000Z'),opacity:0,attribution:'Radar © <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'})})}
-      $('#rinfo').textContent='Quelle: DWD-Radarverbund. Letzte Stunde gemessen, danach 2 Stunden Radar-Prognose (gelbe Uhrzeit).'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
+        RD.frames.push({time:d,fc:k>0,layer:L.tileLayer.wms('https://maps.dwd.de/geoserver/dwd/wms',{pane:'radar',layers:'dwd:Niederschlagsradar',format:'image/png',transparent:true,version:'1.3.0',time:d.toISOString().replace(/\.\d+Z$/,'.000Z'),opacity:0,attribution:'Radar © <a href="https://www.dwd.de/">Deutscher Wetterdienst</a>'})})}
+      $('#rinfo').textContent='Ersatzquelle: DWD-Radarverbund. Letzte Stunde gemessen, danach 2 Stunden Prognose (gelbe Uhrzeit).'+mob;
     }else{
-      const r=await fetch('https://api.rainviewer.com/public/weather-maps.json');const j=await r.json();
+      const j=await jget('https://api.rainviewer.com/public/weather-maps.json');
       const fr=[...(j.radar?.past||[]),...(j.radar?.nowcast||[])];
-      for(const f of fr)RD.frames.push({time:new Date(f.time*1000),fc:(j.radar?.nowcast||[]).includes(f),layer:L.tileLayer(j.host+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{opacity:0,maxNativeZoom:7,maxZoom:12,attribution:'Radar © <a href="https://www.rainviewer.com/">RainViewer</a>'})});
-      $('#rinfo').textContent='Quelle: RainViewer (weltweit), letzte 2 Stunden.'+(L.Browser.mobile?' Zoomen mit zwei Fingern.':'')+'';
+      for(const f of fr)RD.frames.push({time:new Date(f.time*1000),fc:(j.radar?.nowcast||[]).includes(f),layer:L.tileLayer(j.host+f.path+'/256/{z}/{x}/{y}/2/1_1.png',{pane:'radar',opacity:0,maxNativeZoom:7,maxZoom:12,attribution:'Radar © <a href="https://www.rainviewer.com/">RainViewer</a>'})});
+      $('#rinfo').textContent='Quelle: RainViewer (weltweit), letzte 2 Stunden.'+mob;
     }
-  }catch(e){$('#rinfo').textContent='Radardaten konnten nicht geladen werden.';return}
+  }catch(e){
+    if(SRC[prov]&&!radarPref){$('#rinfo').textContent='Stormlight-Radar nicht erreichbar, nutze Ersatzquelle …';return loadFrames(prov==='de'?'dwd':'rv')}
+    $('#rinfo').textContent='Radardaten konnten nicht geladen werden.';return}
   radarLegend(prov);
   if(!RD.frames.length){$('#rinfo').textContent='Keine Radardaten verfügbar.';return}
   RD.frames.forEach(f=>f.layer.addTo(RD.map));
