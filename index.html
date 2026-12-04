@@ -96,6 +96,7 @@ input,select,button{font:inherit;color:inherit}
 .leg span::before{content:"";display:inline-block;width:14px;height:3px;border-radius:2px;background:var(--c);vertical-align:middle;margin-right:5px}
 .foot{text-align:center;font-size:12px;color:var(--mut);margin-top:18px}
 .foot a{color:#fff}
+.stale{background:rgba(255,190,60,.22);border:1px solid rgba(255,200,80,.5);border-radius:14px;padding:8px 12px;font-size:13px;margin-top:12px}
 #msg{text-align:center;padding:40px 10px;color:var(--mut)}
 .spin{width:36px;height:36px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;margin:0 auto 10px;animation:r 1s linear infinite}
 @keyframes r{to{transform:rotate(360deg)}}
@@ -241,17 +242,45 @@ function icon(code,day=true,anim=true){
 }
 
 /* ---------- Daten ---------- */
-async function load(){
-  $('#app').innerHTML='<div id="msg"><div class="spin"></div>Lade Wetterdaten …</div>';
+// Radar-Karte vor jedem Neuaufbau aus #app retten, sonst wird sie mitgelöscht
+function parkRadar(){const rc=document.getElementById('rcard');if(rc&&rc.parentNode!==document.querySelector('main')){rc.hidden=true;document.querySelector('main').appendChild(rc)}}
+const cacheKey=()=>`wx_cache_${(+place.lat).toFixed(2)}_${(+place.lon).toFixed(2)}`;
+let loading=false,lastOk=0;
+function showMsg(html){parkRadar();$('#app').innerHTML=`<div id="msg">${html}</div>`}
+function show(json,stamp,note){
+  raw=json;lastOk=stamp;
+  try{build();render();if(note)$('#app').insertAdjacentHTML('afterbegin',`<div class="stale">${esc(note)}</div>`)}
+  catch(e){console.error(e);showMsg(`Anzeige fehlgeschlagen (${esc(e.message)}).<br><br><button class="btn" id="retry" style="margin:auto">Nochmal versuchen</button>`);$('#retry').onclick=()=>load(true)}
+}
+async function fetchRetry(url,tries=3){
+  let err;
+  for(let i=0;i<tries;i++){
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),20000);
+    try{const r=await fetch(url,{signal:ctl.signal});clearTimeout(to);
+      if(r.ok)return await r.json();
+      err=new Error(r.status===429?'Abrufgrenze erreicht':'HTTP '+r.status);if(r.status<500&&r.status!==429)break}
+    catch(e){clearTimeout(to);err=new Error(e.name==='AbortError'?'Zeitüberschreitung':'kein Netz')}
+    await new Promise(r=>setTimeout(r,[1500,4000,8000][i]));
+  }
+  throw err;
+}
+async function load(force){
+  if(loading)return;loading=true;
+  const key=cacheKey();let cached=null;
+  try{cached=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+  const showing=raw&&data&&raw._key===key;
+  if(!showing){if(cached){cached.json._key=key;show(cached.json,cached.t)}else showMsg('<div class="spin"></div>Lade Wetterdaten …')}
   const u=new URL('https://api.open-meteo.com/v1/forecast');
   u.search=new URLSearchParams({latitude:place.lat,longitude:place.lon,hourly:HV.join(','),daily:DV.join(','),models:Object.values(MODELS).join(','),timezone:'auto',forecast_days:16,wind_speed_unit:'kmh'});
   try{
-    const r=await fetch(u.toString());if(!r.ok)throw new Error('HTTP '+r.status);
-    raw=await r.json();build();render();
+    const json=await fetchRetry(u.toString());json._key=key;
+    try{localStorage.setItem(key,JSON.stringify({t:Date.now(),json}))}catch(e){try{Object.keys(localStorage).filter(k=>k.startsWith('wx_cache_')&&k!==key).forEach(k=>localStorage.removeItem(k));localStorage.setItem(key,JSON.stringify({t:Date.now(),json}))}catch(e2){}}
+    show(json,Date.now());
   }catch(e){
-    $('#app').innerHTML=`<div id="msg">Wetterdaten konnten nicht geladen werden (${esc(e.message)}).<br><br><button class="btn" id="retry" style="margin:auto">Nochmal versuchen</button></div>`;
-    $('#retry').onclick=load;
-  }
+    const old=raw&&raw._key===key?{json:raw,t:lastOk}:cached;
+    if(old){const t=new Date(old.t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});show(old.json,old.t,`Keine Verbindung (${e.message}). Angezeigt wird der Stand von ${t} Uhr, neuer Versuch in 1 Minute.`);setTimeout(()=>load(),60e3)}
+    else{showMsg(`Wetterdaten konnten nicht geladen werden (${esc(e.message)}).<br><br><button class="btn" id="retry" style="margin:auto">Nochmal versuchen</button>`);$('#retry').onclick=()=>load(true)}
+  }finally{loading=false}
 }
 // pro Zeitschritt: bevorzugtes Modell, sonst nächstes mit Daten
 function pick(sec,v,i,order){
@@ -381,7 +410,7 @@ function render(){
   const today=d0;
   const srcTxt=model==='mix'?'Mix: ICON, danach ECMWF/GFS':LBL[model];
   data.ev=warnEvents();
-  const rc=$('#rcard');document.querySelector('main').appendChild(rc);
+  parkRadar();const rc=$('#rcard');
   $('#app').innerHTML=`
   <section class="hero">
     <h1>${esc(place.name)}</h1><div class="sub">${esc([place.admin,place.country].filter(Boolean).join(', '))}</div>
@@ -785,6 +814,9 @@ const ro=new ResizeObserver(()=>{if(data)drawTrend()});ro.observe(document.query
 addEventListener('resize',()=>{resize();initParts()});
 resize();requestAnimationFrame(loop);load();
 setInterval(()=>{if(document.visibilityState==='visible')load()},30*60*1000);
+// Beim Zurückkehren in die App (Home-Bildschirm) aktualisieren, wenn Daten älter als 15 min
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastOk>15*60e3)load()});
+addEventListener('online',()=>load());
 }
 </script>
 </body>
